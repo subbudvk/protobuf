@@ -1886,7 +1886,9 @@ public class JsonFormat {
       // "1.000" are treated as equal in JSON. For this reason we accept floating point values for
       // integer fields as well as long as it actually is an integer (i.e., round(value) == value).
       try {
-        BigDecimal value = new BigDecimal(json.getAsString());
+        String s = json.getAsString();
+        checkNumericStringLength(s);
+        BigDecimal value = new BigDecimal(s);
         return value.intValueExact();
       } catch (RuntimeException e) {
         InvalidProtocolBufferException ex =
@@ -1906,7 +1908,9 @@ public class JsonFormat {
       // "1.000" are treated as equal in JSON. For this reason we accept floating point values for
       // integer fields as well as long as it actually is an integer (i.e., round(value) == value).
       try {
-        BigDecimal value = new BigDecimal(json.getAsString());
+        String s = json.getAsString();
+        checkNumericStringLength(s);
+        BigDecimal value = new BigDecimal(s);
         return value.longValueExact();
       } catch (RuntimeException e) {
         InvalidProtocolBufferException ex =
@@ -1930,7 +1934,9 @@ public class JsonFormat {
       // "1.000" are treated as equal in JSON. For this reason we accept floating point values for
       // integer fields as well as long as it actually is an integer (i.e., round(value) == value).
       try {
-        BigDecimal value = new BigDecimal(json.getAsString());
+        String s = json.getAsString();
+        checkNumericStringLength(s);
+        BigDecimal value = new BigDecimal(s);
         if (value.signum() < 0 || value.compareTo(MAX_UINT32) > 0) {
           throw new InvalidProtocolBufferException("Out of range uint32 value: " + json);
         }
@@ -1950,9 +1956,27 @@ public class JsonFormat {
     private static final BigDecimal MAX_UINT64 =
         new BigDecimal(new BigInteger("FFFFFFFFFFFFFFFF", 16));
 
+    // Maximum number of characters accepted before constructing a BigDecimal.
+    // uint64 max (18446744073709551615) is 20 digits; 40 gives generous headroom
+    // for floating-point representations (e.g. "1.000000e+19") while still
+    // bounding O(N²) CPU cost of BigDecimal(String) to a negligible constant.
+    private static final int MAX_NUMERIC_STRING_LENGTH = 40;
+
+    private static void checkNumericStringLength(String s) throws InvalidProtocolBufferException {
+      if (s.length() > MAX_NUMERIC_STRING_LENGTH) {
+        throw new InvalidProtocolBufferException(
+            "Numeric string too long (max "
+                + MAX_NUMERIC_STRING_LENGTH
+                + " chars): length="
+                + s.length());
+      }
+    }
+
     private long parseUint64(JsonElement json) throws InvalidProtocolBufferException {
       try {
-        BigDecimal value = new BigDecimal(json.getAsString());
+        String s = json.getAsString();
+        checkNumericStringLength(s);
+        BigDecimal value = new BigDecimal(s);
         if (value.signum() < 0 || value.compareTo(MAX_UINT64) > 0) {
           throw new InvalidProtocolBufferException("Out of range uint64 value: " + json);
         }
