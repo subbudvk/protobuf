@@ -2284,4 +2284,53 @@ public class JsonFormatTest {
     assertThat(JsonFormat.printer().print(message))
         .isEqualTo("{\n  \"optionalFloat\": -0.0,\n  \"optionalDouble\": -0.0\n}");
   }
+
+  // --- BigDecimal DoS guard tests ---
+
+  private static String oversizedNumericJson(String fieldName) {
+    // 1_000_000-digit string: guaranteed to trigger O(N²) in BigDecimal(String)
+    // without the length guard.
+    String digits = "1" + "0".repeat(999_999);
+    return "{\"" + fieldName + "\": " + digits + "}";
+  }
+
+  @Test
+  public void testOversizedInt32FieldRejectedBeforeBigDecimal() {
+    TestAllTypes.Builder builder = TestAllTypes.newBuilder();
+    assertThrows(
+        InvalidProtocolBufferException.class,
+        () -> JsonFormat.parser().merge(oversizedNumericJson("optionalInt32"), builder));
+  }
+
+  @Test
+  public void testOversizedInt64FieldRejectedBeforeBigDecimal() {
+    TestAllTypes.Builder builder = TestAllTypes.newBuilder();
+    assertThrows(
+        InvalidProtocolBufferException.class,
+        () -> JsonFormat.parser().merge(oversizedNumericJson("optionalInt64"), builder));
+  }
+
+  @Test
+  public void testOversizedUint32FieldRejectedBeforeBigDecimal() {
+    TestAllTypes.Builder builder = TestAllTypes.newBuilder();
+    assertThrows(
+        InvalidProtocolBufferException.class,
+        () -> JsonFormat.parser().merge(oversizedNumericJson("optionalUint32"), builder));
+  }
+
+  @Test
+  public void testOversizedUint64FieldRejectedBeforeBigDecimal() {
+    TestAllTypes.Builder builder = TestAllTypes.newBuilder();
+    assertThrows(
+        InvalidProtocolBufferException.class,
+        () -> JsonFormat.parser().merge(oversizedNumericJson("optionalUint64"), builder));
+  }
+
+  @Test
+  public void testLegitimateFloatRepresentationStillAccepted() throws Exception {
+    // "1.000" is a valid float representation of 1 — must still parse after the fix.
+    TestAllTypes.Builder builder = TestAllTypes.newBuilder();
+    JsonFormat.parser().merge("{\"optionalInt32\": 1.000}", builder);
+    assertThat(builder.getOptionalInt32()).isEqualTo(1);
+  }
 }
